@@ -145,7 +145,7 @@
     "pretest": "npm run compile-tests && npm run compile && npm run lint && npm run format:check",
     "lint": "oxlint",
     "test": "node ./out/test/integration/runTest.js",
-    "unit:test": "mocha -r ts-node/register 'src/test/unit/**/*.spec.ts'",
+    "unit:test": "npm run compile-tests && mocha 'out/test/unit/**/*.spec.js'",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
@@ -169,9 +169,8 @@
     "msw": "^3.0.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.92.0",
-    "ts-loader": "^9.3.1",
-    "ts-node": "^10.9.1",
-    "typescript": "^6.0.3",
+    "ts-loader": "^10.0.0",
+    "typescript": "^7.0.0",
     "webpack": "^5.74.0",
     "webpack-cli": "^7.0.0"
   },
