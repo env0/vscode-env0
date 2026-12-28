@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from "assert";
+import https from "https";
 import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { before, after, afterEach } from "mocha";
@@ -266,8 +267,15 @@ export const mockDestroyApiResponse = (
   );
 };
 
+const routeExtensionHostHttpsToMockedHttps = () => {
+  const mockedHttps = process.getBuiltinModule("https");
+  https.request = mockedHttps.request;
+  https.get = mockedHttps.get;
+};
+
 before(() => {
   server.listen();
+  routeExtensionHostHttpsToMockedHttps();
 });
 afterEach(() => server.resetHandlers());
 after(() => server.close());
