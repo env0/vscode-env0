@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import assert from "assert";
-import { rest } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { before, after, afterEach } from "mocha";
 import { ENV0_API_URL } from "../../../common";
@@ -13,8 +13,8 @@ import {
 } from "../../../types";
 
 const server = setupServer(
-  rest.all(`*`, (_req, res, ctx) => {
-    return res(ctx.status(200));
+  http.all(`*`, () => {
+    return new HttpResponse(null, { status: 200 });
   })
 );
 
@@ -33,11 +33,11 @@ export const mockGetOrganizations = (
   credentials?: Credentials
 ) => {
   server.use(
-    rest.get(`https://${ENV0_API_URL}/organizations`, (req, res, ctx) => {
+    http.get(`https://${ENV0_API_URL}/organizations`, ({ request }) => {
       if (credentials) {
-        assertAuth(credentials, req.headers.get("Authorization"));
+        assertAuth(credentials, request.headers.get("Authorization"));
       }
-      return res(ctx.json(orgs));
+      return HttpResponse.json(orgs);
     })
   );
 };
@@ -49,17 +49,18 @@ export const mockGetEnvironment = (
   responseDelayMs = 0
 ) => {
   server.use(
-    rest.get(`https://${ENV0_API_URL}/environments`, (req, res, ctx) => {
+    http.get(`https://${ENV0_API_URL}/environments`, async ({ request }) => {
       if (credentials) {
-        assertAuth(credentials, req.headers.get("Authorization"));
+        assertAuth(credentials, request.headers.get("Authorization"));
       }
       if (
-        new URL(req.url.toString()).searchParams.get("organizationId") ===
+        new URL(request.url).searchParams.get("organizationId") ===
         organizationId
       ) {
-        return res(ctx.delay(responseDelayMs), ctx.json(environments));
+        await delay(responseDelayMs);
+        return HttpResponse.json(environments);
       }
-      return res(ctx.status(404));
+      return new HttpResponse(null, { status: 404 });
     })
   );
 };
@@ -68,10 +69,10 @@ export const mockGetDeploymentStepsApiResponse = (
   steps: DeploymentStepResponse = []
 ) => {
   server.use(
-    rest.get(
+    http.get(
       `https://${ENV0_API_URL}/deployments/:deploymentLogId/steps`,
-      (req, res, ctx) => {
-        return res(ctx.json(steps));
+      () => {
+        return HttpResponse.json(steps);
       }
     )
   );
@@ -84,16 +85,16 @@ export const mockRedeployApiResponse = (
   newDeploymentId?: string
 ) => {
   server.use(
-    rest.post(
+    http.post(
       `https://${ENV0_API_URL}/environments/${envId}/deployments`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(
-          ctx.json({ id: newDeploymentId || "redeploy-new-deployment-id" })
-        );
+        return HttpResponse.json({
+          id: newDeploymentId || "redeploy-new-deployment-id",
+        });
       }
     )
   );
@@ -105,14 +106,14 @@ export const mockApproveApiResponse = (
   onSuccess?: () => unknown
 ) => {
   server.use(
-    rest.put(
+    http.put(
       `https://${ENV0_API_URL}/environments/deployments/${deploymentId}`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(ctx.json({}));
+        return HttpResponse.json({});
       }
     )
   );
@@ -124,14 +125,14 @@ export const mockCancelApiResponse = (
   onSuccess?: () => unknown
 ) => {
   server.use(
-    rest.put(
+    http.put(
       `https://${ENV0_API_URL}/environments/deployments/${deploymentId}/cancel`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(ctx.json({}));
+        return HttpResponse.json({});
       }
     )
   );
@@ -143,14 +144,14 @@ export const mockGetDeploymentApiResponse = (
   onSuccess?: () => unknown
 ) => {
   server.use(
-    rest.get(
+    http.get(
       `https://${ENV0_API_URL}/environments/deployments/${deploymentLogId}`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(ctx.json(deployment));
+        return HttpResponse.json(deployment);
       }
     )
   );
@@ -169,20 +170,22 @@ export const mockGetDeploymentLogApiResponse = ({
   credentials?: Credentials;
 }) => {
   server.use(
-    rest.get(
+    http.get(
       `https://${ENV0_API_URL}/deployments/${deploymentLogId}/steps/${stepName}/log`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
-        const startTimeParam = req.url.searchParams.get("startTime");
+        const startTimeParam = new URL(request.url).searchParams.get(
+          "startTime"
+        );
         if (!startTimeParam) {
-          return res(ctx.json(deploymentLogs[0]));
+          return HttpResponse.json(deploymentLogs[0]);
         }
         if (startTimeParam === deploymentLogs[0].nextStartTime?.toString()) {
-          return res(ctx.json(deploymentLogs[1]));
+          return HttpResponse.json(deploymentLogs[1]);
         }
-        return res(ctx.json({}));
+        return HttpResponse.json({});
       }
     )
   );
@@ -231,14 +234,14 @@ export const mockAbortApiResponse = (
   onSuccess?: () => unknown
 ) => {
   server.use(
-    rest.post(
+    http.post(
       `https://${ENV0_API_URL}/environments/deployments/${deploymentId}/abort`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(ctx.json({}));
+        return HttpResponse.json({});
       }
     )
   );
@@ -250,14 +253,14 @@ export const mockDestroyApiResponse = (
   onSuccess?: () => unknown
 ) => {
   server.use(
-    rest.post(
+    http.post(
       `https://${ENV0_API_URL}/environments/${envId}/destroy`,
-      (req, res, ctx) => {
+      ({ request }) => {
         if (credentials) {
-          assertAuth(credentials, req.headers.get("Authorization"));
+          assertAuth(credentials, request.headers.get("Authorization"));
         }
         onSuccess?.();
-        return res(ctx.json({}));
+        return HttpResponse.json({});
       }
     )
   );
