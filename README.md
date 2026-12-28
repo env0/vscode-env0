@@ -120,7 +120,7 @@ When working with the tests, it is imperative to import the `mocks/vscode` file 
 
 #### Test Files
 
-The unit tests are executed on the source TypeScript files, not on the compiled files. We have integrated `ts-node` with Mocha to facilitate the compilation of files during testing.
+The unit tests are executed on the compiled files. `npm run unit:test` compiles the TypeScript files before it runs Mocha.
 
 
 ## 🚀 How to Perform a Release
